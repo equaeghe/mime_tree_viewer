@@ -323,6 +323,12 @@
     chip.addEventListener("mousemove", moveTooltip);
     chip.addEventListener("mouseleave", hideTooltip);
 
+    if (isViewable(node)) {
+      chip.classList.add("mime-viewable");
+      chip.addEventListener("click", () => toggleView(node));
+    }
+    if (node.bfsIndex === activeBfs) chip.classList.add("mime-active");
+
     return chip;
   }
 
@@ -337,6 +343,97 @@
       drawConnectors();
     });
     return chip;
+  }
+
+  // ---- viewing a single part in place of the native message body ----
+  //
+  // Clicking a text/plain or image/* chip hides Thunderbird's rendered body
+  // and shows just that part instead (text via textContent, images via a
+  // data: URL), so nothing from the message is ever interpreted as HTML.
+  // Clicking the active chip again restores the native view.
+
+  let activeBfs = null;
+  let viewEl = null;
+
+  function isViewable(node) {
+    const ct = MimeColors.baseContentType(node.contentType);
+    if (ct === "text/plain") {
+      return typeof node.body === "string" || !!node.partName;
+    }
+    if (ct.startsWith("image/")) return !!node.partName;
+    return false;
+  }
+
+  function markActive() {
+    for (const el of treeRoot.querySelectorAll(".mime-node[data-bfs]")) {
+      el.classList.toggle("mime-active", el.dataset.bfs === String(activeBfs));
+    }
+  }
+
+  function clearView() {
+    activeBfs = null;
+    markActive();
+    document.body.classList.remove("mime-override");
+    if (viewEl) viewEl.remove();
+    viewEl = null;
+  }
+
+  async function toggleView(node) {
+    if (activeBfs === node.bfsIndex) {
+      clearView();
+      return;
+    }
+    activeBfs = node.bfsIndex;
+    markActive();
+
+    if (!viewEl) {
+      viewEl = document.createElement("div");
+      viewEl.className = "mime-view";
+      document.body.insertBefore(viewEl, bodySpacer || null);
+    }
+    viewEl.textContent = "Loading\u2026";
+    document.body.classList.add("mime-override");
+
+    let content;
+    try {
+      content = await loadPartContent(node);
+    } catch (e) {
+      content = { error: String(e) };
+    }
+    // The user may have clicked another chip while this one was loading.
+    if (activeBfs !== node.bfsIndex || !viewEl) return;
+
+    if (content.error) {
+      viewEl.textContent = `Could not load this part: ${content.error}`;
+    } else if (content.dataUrl) {
+      const img = document.createElement("img");
+      img.onerror = () => {
+        viewEl.textContent = "This image could not be displayed.";
+      };
+      img.src = content.dataUrl;
+      viewEl.replaceChildren(img);
+    } else {
+      const pre = document.createElement("pre");
+      pre.textContent = content.text;
+      viewEl.replaceChildren(pre);
+    }
+    window.scrollTo(0, 0);
+  }
+
+  async function loadPartContent(node) {
+    const ct = MimeColors.baseContentType(node.contentType);
+    // Inline text parts already carry their decoded text in the tree.
+    if (ct === "text/plain" && typeof node.body === "string") {
+      return { text: node.body };
+    }
+    const ctHeader = node.headers && node.headers["content-type"];
+    const response = await browser.runtime.sendMessage({
+      type: "MIME_TREE_GET_PART",
+      partName: node.partName,
+      contentType: ct,
+      contentTypeHeader: ctHeader ? ctHeader[0] : null,
+    });
+    return response || { error: "no response from background" };
   }
 
   // ---- connectors: one SVG overlay per tree, all geometry computed from ----

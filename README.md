@@ -84,6 +84,12 @@ right-click "Inspect" by default. Two ways around that:
 
 ## Changelog
 
+- **0.3.0** -- Click a `text/plain` or `image/*` chip (inline or attachment)
+  to view just that part in place of the message body; click it again to
+  restore Thunderbird's native view. Text is shown as plain `textContent`
+  and images via `data:` URLs, so no HTML rendering/sanitising is needed.
+  Attachment content is fetched on demand (`MIME_TREE_GET_PART`).
+
 - **0.1.5** -- Default pane height now sized to ~4 sibling nodes plus a
   little breathing room. A spacer is appended to the message body so the
   message can still be scrolled clear of the fixed pane. Root-only header

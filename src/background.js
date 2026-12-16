@@ -94,6 +94,54 @@ function debugLog(...args) {
   console.log("[MIME Tree Viewer]", ...args);
 }
 
+function resolveSenderTabId(sender) {
+  const tabId = sender && sender.tab && sender.tab.id;
+  debugLog("request from sender.tab.id =", tabId);
+  if (typeof tabId === "number") return Promise.resolve(tabId);
+  return messenger.tabs
+    .query({ active: true, currentWindow: true })
+    .then((tabs) => {
+      const fallback = tabs && tabs[0] && tabs[0].id;
+      debugLog("sender.tab missing, falling back to active tab id =", fallback);
+      return fallback;
+    });
+}
+
+// Fetches one part's content for the pane's single-part view. Text comes
+// back decoded using the part's declared charset (default UTF-8); images
+// come back as a data: URL so the pane can show them without blob/CSP
+// questions.
+async function getPartContent(tabId, msg) {
+  const displayed = await messenger.messageDisplay.getDisplayedMessages(tabId);
+  const messages = (displayed && displayed.messages) || [];
+  if (!messages.length) return { error: "no displayed message" };
+  const file = await messenger.messages.getAttachmentFile(
+    messages[0].id,
+    msg.partName,
+  );
+  const buffer = await file.arrayBuffer();
+
+  if ((msg.contentType || "").startsWith("image/")) {
+    const blob = new Blob([buffer], { type: msg.contentType });
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    return { dataUrl };
+  }
+
+  const m = /charset\s*=\s*"?([^";\s]+)/i.exec(msg.contentTypeHeader || "");
+  let decoder;
+  try {
+    decoder = new TextDecoder(m ? m[1] : "utf-8");
+  } catch (e) {
+    decoder = new TextDecoder("utf-8");
+  }
+  return { text: decoder.decode(buffer) };
+}
+
 function handleRuntimeMessage(msg, sender) {
   if (!msg) return undefined;
 
@@ -102,24 +150,14 @@ function handleRuntimeMessage(msg, sender) {
     return undefined;
   }
 
-  if (msg.type === "MIME_TREE_REQUEST") {
-    let tabId = sender && sender.tab && sender.tab.id;
-    debugLog("MIME_TREE_REQUEST from sender.tab.id =", tabId);
-    const resolveTab =
-      typeof tabId === "number"
-        ? Promise.resolve(tabId)
-        : messenger.tabs
-            .query({ active: true, currentWindow: true })
-            .then((tabs) => {
-              const fallback = tabs && tabs[0] && tabs[0].id;
-              debugLog(
-                "sender.tab missing, falling back to active tab id =",
-                fallback,
-              );
-              return fallback;
-            });
+  if (msg.type === "MIME_TREE_GET_PART") {
+    return resolveSenderTabId(sender)
+      .then((tabId) => getPartContent(tabId, msg))
+      .catch((err) => ({ error: String(err) }));
+  }
 
-    return resolveTab.then((resolvedTabId) => {
+  if (msg.type === "MIME_TREE_REQUEST") {
+    return resolveSenderTabId(sender).then((resolvedTabId) => {
       if (typeof resolvedTabId !== "number") {
         debugLog("no usable tab id, returning null tree");
         return { tree: null };

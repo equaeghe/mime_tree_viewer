@@ -144,63 +144,67 @@
     border-width: 3px;
 }
 
+.mime-node {
+    background: var(--mime-node-color);
+}
+
 .mime-node.mime-multipart {
-    background: var(--mime-multipart);
+    --mime-node-color: var(--mime-multipart);
 }
 .mime-node.mime-crypto {
-    background: var(--mime-crypto);
+    --mime-node-color: var(--mime-crypto);
 }
 
 .mime-node.mime-html.mime-shade-inline {
-    background: var(--mime-html-inline);
+    --mime-node-color: var(--mime-html-inline);
 }
 .mime-node.mime-html.mime-shade-attachment {
-    background: var(--mime-html-attach);
+    --mime-node-color: var(--mime-html-attach);
     color: #fff;
 }
 
 .mime-node.mime-plain.mime-shade-inline {
-    background: var(--mime-plain-inline);
+    --mime-node-color: var(--mime-plain-inline);
 }
 .mime-node.mime-plain.mime-shade-attachment {
-    background: var(--mime-plain-attach);
+    --mime-node-color: var(--mime-plain-attach);
     color: #fff;
 }
 
 .mime-node.mime-othertext.mime-shade-inline {
-    background: var(--mime-othertext-inline);
+    --mime-node-color: var(--mime-othertext-inline);
 }
 .mime-node.mime-othertext.mime-shade-attachment {
-    background: var(--mime-othertext-attach);
+    --mime-node-color: var(--mime-othertext-attach);
     color: #fff;
 }
 
 .mime-node.mime-image.mime-shade-inline {
-    background: var(--mime-image-inline);
+    --mime-node-color: var(--mime-image-inline);
 }
 .mime-node.mime-image.mime-shade-attachment {
-    background: var(--mime-image-attach);
+    --mime-node-color: var(--mime-image-attach);
     color: #fff;
 }
 
 .mime-node.mime-media.mime-shade-inline {
-    background: var(--mime-media-inline);
+    --mime-node-color: var(--mime-media-inline);
 }
 .mime-node.mime-media.mime-shade-attachment {
-    background: var(--mime-media-attach);
+    --mime-node-color: var(--mime-media-attach);
     color: #fff;
 }
 
 .mime-node.mime-generic.mime-shade-inline {
-    background: var(--mime-generic-inline);
+    --mime-node-color: var(--mime-generic-inline);
 }
 .mime-node.mime-generic.mime-shade-attachment {
-    background: var(--mime-generic-attach);
+    --mime-node-color: var(--mime-generic-attach);
     color: #fff;
 }
 
 .mime-node.mime-embedded {
-    background: var(--mime-embedded);
+    --mime-node-color: var(--mime-embedded);
     border-color: #333;
 }
 
@@ -225,6 +229,43 @@
 
 .mime-node.mime-group-chip:hover {
     background: #e0e0e0;
+}
+
+/* ---------------- single-part view (replaces the native body) ---------------- */
+
+.mime-node.mime-viewable {
+    cursor: pointer;
+}
+
+.mime-node.mime-viewable:hover {
+    filter: brightness(0.93);
+}
+
+/* Aura in the node's own color. The vertical gap between sibling nodes is
+   10px (see .mime-children gap), so the glow must be fully faded out within
+   that distance: spread (4px) + blur (6px) = 10px. */
+.mime-node.mime-active {
+    box-shadow: 0 0 6px 4px var(--mime-node-color);
+}
+
+body.mime-override > *:not(.mime-view):not(.mime-tree-body-spacer) {
+    display: none !important;
+}
+
+.mime-view {
+    padding: 8px 12px;
+}
+
+.mime-view pre {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: monospace;
+}
+
+.mime-view img {
+    max-width: 100%;
+    height: auto;
 }
 
 /* ---------------- scroll-room spacer appended to the message body ---------------- */
