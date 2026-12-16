@@ -8,10 +8,19 @@ and a hover tooltip with the part's full headers.
 No Experiment APIs are used anywhere -- everything is standard,
 documented WebExtension API surface.
 
+Beyond the tree itself: clicking a `text/plain` or image chip shows just
+that part in place of the message body, and leaf chips carry open / save
+pictograms. Permissions: `messagesRead`, `storage`, `scripting`,
+`downloads`.
+
+See `AGENTS.md` for developer/AI-session notes (protocol, API quirks,
+decisions taken, planned work).
+
 ## Repo layout
 
 ```
 .
+├── AGENTS.md       -- notes for AI coding sessions (read this first)
 ├── build.sh        -- packages src/ into dist/mime-tree-viewer-<version>.xpi
 ├── src/            -- the actual extension source (this is what gets zipped)
 │   ├── manifest.json
