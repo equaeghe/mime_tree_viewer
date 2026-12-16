@@ -231,6 +231,42 @@
     background: #e0e0e0;
 }
 
+/* ---------------- per-node action pictograms ---------------- */
+
+/* Leaf nodes with pictograms are wider to make room for the two icons. */
+.mime-node.mime-has-actions {
+    width: 158px;
+}
+
+.mime-actions {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 2px;
+    margin-left: auto;
+}
+
+.mime-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    cursor: pointer;
+    opacity: 0.75;
+}
+
+.mime-action:hover {
+    opacity: 1;
+    background: rgba(0, 0, 0, 0.18);
+}
+
+/* Empty slot standing in for an unavailable Open icon. */
+.mime-action-spacer {
+    cursor: default;
+    pointer-events: none;
+}
+
 /* ---------------- single-part view (replaces the native body) ---------------- */
 
 .mime-node.mime-viewable {

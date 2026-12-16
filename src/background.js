@@ -107,16 +107,82 @@ function resolveSenderTabId(sender) {
     });
 }
 
+async function displayedMessageId(tabId) {
+  const displayed = await messenger.messageDisplay.getDisplayedMessages(tabId);
+  const messages = (displayed && displayed.messages) || [];
+  if (!messages.length) throw new Error("no displayed message");
+  return messages[0].id;
+}
+
+// ---- part actions: download (save as) and open ----
+
+const EXTENSION_BY_TYPE = {
+  "text/plain": ".txt",
+  "text/html": ".html",
+  "image/jpeg": ".jpg",
+  "image/svg+xml": ".svg",
+  "application/pdf": ".pdf",
+};
+
+function suggestedFilename(msg) {
+  let name = (msg.name || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim();
+  if (name) return name;
+  const ct = msg.contentType || "";
+  let ext = EXTENSION_BY_TYPE[ct];
+  if (!ext) {
+    const subtype = ct.split("/")[1] || "";
+    ext = /^[a-z0-9]{1,5}$/.test(subtype) ? `.${subtype}` : "";
+  }
+  return `part-${msg.partName}${ext}`;
+}
+
+// Blob URLs handed to downloads.download() must stay alive until the
+// download finishes; release them when it does.
+const downloadUrls = new Map();
+messenger.downloads.onChanged.addListener((delta) => {
+  if (delta.state && delta.state.current !== "in_progress") {
+    const url = downloadUrls.get(delta.id);
+    if (url) URL.revokeObjectURL(url);
+    downloadUrls.delete(delta.id);
+  }
+});
+
+async function downloadPart(tabId, msg) {
+  const messageId = await displayedMessageId(tabId);
+  const file = await messenger.messages.getAttachmentFile(
+    messageId,
+    msg.partName,
+  );
+  const url = URL.createObjectURL(file);
+  try {
+    const id = await messenger.downloads.download({
+      url,
+      filename: suggestedFilename(msg),
+      saveAs: true,
+    });
+    downloadUrls.set(id, url);
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    // Cancelling the Save As dialog rejects; that is not an error for us.
+    if (!/cancel/i.test(String(err))) throw err;
+  }
+  return { ok: true };
+}
+
+async function openPart(tabId, msg) {
+  const messageId = await displayedMessageId(tabId);
+  await messenger.messages.openAttachment(messageId, msg.partName, tabId);
+  return { ok: true };
+}
+
 // Fetches one part's content for the pane's single-part view. Text comes
 // back decoded using the part's declared charset (default UTF-8); images
 // come back as a data: URL so the pane can show them without blob/CSP
 // questions.
 async function getPartContent(tabId, msg) {
-  const displayed = await messenger.messageDisplay.getDisplayedMessages(tabId);
-  const messages = (displayed && displayed.messages) || [];
-  if (!messages.length) return { error: "no displayed message" };
+  const messageId = await displayedMessageId(tabId);
   const file = await messenger.messages.getAttachmentFile(
-    messages[0].id,
+    messageId,
     msg.partName,
   );
   const buffer = await file.arrayBuffer();
@@ -148,6 +214,16 @@ function handleRuntimeMessage(msg, sender) {
   if (msg.type === "MIME_TREE_DEBUG") {
     debugLog("(pane)", ...(msg.args || []));
     return undefined;
+  }
+
+  if (msg.type === "MIME_TREE_DOWNLOAD" || msg.type === "MIME_TREE_OPEN") {
+    const action = msg.type === "MIME_TREE_DOWNLOAD" ? downloadPart : openPart;
+    return resolveSenderTabId(sender)
+      .then((tabId) => action(tabId, msg))
+      .catch((err) => {
+        console.error("MIME Tree Viewer:", msg.type, "failed", err);
+        return { error: String(err) };
+      });
   }
 
   if (msg.type === "MIME_TREE_GET_PART") {

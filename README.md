@@ -84,6 +84,11 @@ right-click "Inspect" by default. Two ways around that:
 
 ## Changelog
 
+- **0.4.0** -- Leaf parts with content (not `multipart/*`, not deleted
+  placeholders) get two pictograms on their chip: open (via
+  `messages.openAttachment`) and save as (via `downloads.download`, new
+  `downloads` permission). Chips with pictograms are 40px wider.
+
 - **0.3.0** -- Click a `text/plain` or `image/*` chip (inline or attachment)
   to view just that part in place of the message body; click it again to
   restore Thunderbird's native view. Text is shown as plain `textContent`

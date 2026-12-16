@@ -319,6 +319,11 @@
     );
     chip.appendChild(label);
 
+    if (isActionable(node)) {
+      chip.classList.add("mime-has-actions");
+      chip.appendChild(buildActions(node));
+    }
+
     chip.addEventListener("mouseenter", (e) => showTooltip(e, node));
     chip.addEventListener("mousemove", moveTooltip);
     chip.addEventListener("mouseleave", hideTooltip);
@@ -343,6 +348,90 @@
       drawConnectors();
     });
     return chip;
+  }
+
+  // ---- per-node action pictograms (open / download) ----
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const ICON_OPEN =
+    "M9 2.5h4.5V7M13.5 2.5L7.5 8.5M11.5 9.5v3.5h-9v-9H6";
+  const ICON_DOWNLOAD = "M8 2v8M4.5 6.5L8 10l3.5-3.5M3 13.5h10";
+
+  // Leaf parts that have actual content. Containers have nothing to save,
+  // and a deleted-attachment placeholder no longer has the original data.
+  function isActionable(node) {
+    if (!node.partName) return false;
+    if (node.children && node.children.length) return false;
+    const ct = MimeColors.baseContentType(node.contentType);
+    return !ct.startsWith("multipart/") && ct !== "text/x-moz-deleted";
+  }
+
+  function buildActions(node) {
+    const box = document.createElement("span");
+    box.className = "mime-actions";
+    // Thunderbird's messages.openAttachment() throws for parts without a
+    // filename (typically body parts), so Open is only offered for named
+    // parts. Text and image parts can still be viewed by clicking the chip.
+    // An empty slot keeps the Save icon aligned across all leaf chips.
+    if (node.name) {
+      box.appendChild(
+        buildActionButton("Open", ICON_OPEN, () =>
+          requestAction("MIME_TREE_OPEN", node),
+        ),
+      );
+    } else {
+      const spacer = document.createElement("span");
+      spacer.className = "mime-action mime-action-spacer";
+      box.appendChild(spacer);
+    }
+    box.appendChild(
+      buildActionButton("Save as\u2026", ICON_DOWNLOAD, () =>
+        requestAction("MIME_TREE_DOWNLOAD", node),
+      ),
+    );
+    return box;
+  }
+
+  function buildActionButton(label, pathData, onClick) {
+    const btn = document.createElement("span");
+    btn.className = "mime-action";
+    btn.setAttribute("role", "button");
+    btn.setAttribute("aria-label", label);
+
+    const icon = document.createElementNS(SVG_NS, "svg");
+    icon.setAttribute("viewBox", "0 0 16 16");
+    icon.setAttribute("width", "14");
+    icon.setAttribute("height", "14");
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", pathData);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.6");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    icon.appendChild(path);
+    btn.appendChild(icon);
+
+    btn.addEventListener("click", (e) => {
+      // Don't let this also toggle the chip's single-part view.
+      e.stopPropagation();
+      onClick();
+    });
+    return btn;
+  }
+
+  async function requestAction(type, node) {
+    try {
+      const response = await browser.runtime.sendMessage({
+        type,
+        partName: node.partName,
+        contentType: MimeColors.baseContentType(node.contentType),
+        name: node.name,
+      });
+      if (response && response.error) debugLog(type, "failed:", response.error);
+    } catch (e) {
+      debugLog(type, "failed:", String(e));
+    }
   }
 
   // ---- viewing a single part in place of the native message body ----
